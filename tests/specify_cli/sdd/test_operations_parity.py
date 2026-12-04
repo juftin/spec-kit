@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -15,6 +16,7 @@ runner = CliRunner()
 @pytest.fixture
 def project(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    (tmp_path / ".specify").mkdir()
     ops.feature_init("auth", number=1)
     return tmp_path
 
@@ -88,6 +90,13 @@ def test_corrupt_state_has_json_error(project):
     assert "JSON object" in json.loads(result.stderr)["error"]
 
 
+def test_initialized_project_requires_feature_selection(project: Path) -> None:
+    """Keep the saved feature requirement when project-local state exists."""
+    (project / ".specify/feature.json").unlink()
+    with pytest.raises(ValueError, match="No active feature found in .specify/feature.json"):
+        ops.feature_current()
+
+
 def test_empty_plan_template_rejected(project, monkeypatch):
     monkeypatch.setattr(ops.PresetResolver, "resolve_template", lambda *a: "")
     with pytest.raises(ValueError, match="empty"):
@@ -100,8 +109,58 @@ def test_uninitialized_checks_do_not_create_metadata(tmp_path, monkeypatch):
     for args in (["feature", "check"], ["plan", "setup"], ["tasks", "setup"]):
         result = runner.invoke(app, args + ["--json"])
         assert result.exit_code == 1
-        assert "Not a Spec Kit project" in json.loads(result.stderr)["error"]
+        assert "No active feature found" in json.loads(result.stderr)["error"]
     assert list(tmp_path.iterdir()) == []
+
+
+def test_folder_free_feature_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Discover the newest spec from the project root and honor overrides."""
+    monkeypatch.chdir(tmp_path)
+    base = tmp_path / "docs/specs"
+    older = base / "20260401-120000-auth"
+    newer = base / "20260402-120000-cart"
+    for feature in (older, newer):
+        feature.mkdir(parents=True)
+        (feature / "spec.md").touch()
+    (base / "20260403-120000-incomplete").mkdir()
+    assert ops.feature_current() == {
+        "feature_directory": newer.relative_to(tmp_path).as_posix()
+    }
+
+    monkeypatch.setenv("SPECIFY_FEATURE_DIRECTORY", older.relative_to(tmp_path).as_posix())
+    assert ops.plan_setup()["feature_directory"] == older.relative_to(tmp_path).as_posix()
+    assert not (tmp_path / ".specify").exists()
+
+
+def test_discover_sequential_specs_at_legacy_location(tmp_path: Path) -> None:
+    """Select the highest numeric prefix in an existing root specs directory."""
+    for path in ("specs/999-older", "specs/1000-newer", "docs/specs/1001-other"):
+        feature = tmp_path / path
+        feature.mkdir(parents=True)
+        (feature / "spec.md").touch()
+
+    assert ops.feature_current(project_directory=tmp_path) == {
+        "feature_directory": "specs/1000-newer"
+    }
+
+
+def test_global_state_is_not_a_project_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep feature files in the project when its ancestor holds global metadata."""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    global_state = tmp_path / ".specify"
+    (global_state / "integrations").mkdir(parents=True)
+    project = tmp_path / "projects" / "sample"
+    project.mkdir(parents=True)
+
+    feature = ops.feature_init("local", project_directory=project)["feature_directory"]
+    assert (project / feature / "spec.md").is_file()
+    assert ops.feature_current(project_directory=project)["feature_directory"] == feature
+    assert not (project / ".specify").exists()
+    assert not (global_state / "feature.json").exists()
 
 
 @pytest.mark.parametrize(

@@ -25,10 +25,10 @@ changes to the default workflow:
    numbering remains available via `--sequential`, `--number <N>`, or
    `feature_numbering: sequential` in `.specify/init-options.json`.
 
-Global installation adds no files to your repositories. When you use the skills,
-the workflow creates your constitution, feature artifacts, and lightweight
-`.specify/` metadata in the project. Helper scripts and templates are resolved
-from the installed CLI.
+With global skills, run the default workflow from the project root. Spec Kit
+creates feature artifacts under `docs/specs/` and uses its bundled templates
+without creating `.specify/`. A project-local setup or custom constitution uses
+`.specify/`.
 
 ## Quick Start
 
@@ -56,7 +56,7 @@ npx skills add juftin/spec-kit -g
 Open your project in your coding agent. Run these commands in the agent's chat,
 one at a time, reviewing each result before continuing.
 
-Create your constitution once per project:
+If your project needs its own governance rules, create a constitution:
 
 ```console
 /speckit-constitution Create principles focused on code quality, testing, and maintainability.

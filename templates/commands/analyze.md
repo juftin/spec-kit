@@ -106,7 +106,7 @@ Load only the minimal necessary context from each artifact:
 
 **From constitution:**
 
-- Load `/memory/constitution.md` for principle validation
+- If present, load `/memory/constitution.md` for principle validation.
 
 ### 3. Build Semantic Models
 

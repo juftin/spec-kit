@@ -18,7 +18,7 @@ def test_plan_setup_no_active_feature(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["plan", "setup"])
     assert result.exit_code == 1
-    assert "Error: Not a Spec Kit project" in result.output
+    assert "Error: No active feature found" in result.output
 
 
 def test_plan_setup_missing_spec_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -101,7 +101,7 @@ def test_tasks_setup_no_active_feature(tmp_path: Path, monkeypatch: pytest.Monke
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["tasks", "setup"])
     assert result.exit_code == 1
-    assert "Error: Not a Spec Kit project" in result.output
+    assert "Error: No active feature found" in result.output
 
 
 def test_tasks_setup_missing_plan_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -158,15 +158,17 @@ def test_tasks_setup_json_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     assert data["created"] is False
 
 
-def test_full_sdd_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """End-to-end SDD flow: feature init -> plan setup -> tasks setup."""
+def test_full_sdd_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run the default SDD commands in a project without local Spec Kit state."""
     monkeypatch.chdir(tmp_path)
 
     # 1. Feature init
-    res_feat = runner.invoke(app, ["feature", "init", "shopping-cart", "--number", "1"])
-    assert res_feat.exit_code == 0
+    res_feat = runner.invoke(app, ["feature", "init", "shopping-cart", "--json"])
+    assert res_feat.exit_code == 0, res_feat.output
+    assert not (tmp_path / ".specify").exists()
 
-    feat_dir = tmp_path / "docs" / "specs" / "001-shopping-cart"
+    feature_directory = json.loads(res_feat.stdout)["feature_directory"]
+    feat_dir = tmp_path / feature_directory
     assert (feat_dir / "spec.md").is_file()
 
     # 2. Plan setup
@@ -182,4 +184,8 @@ def test_full_sdd_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     # 4. Verify feature current
     res_curr = runner.invoke(app, ["feature", "current"])
     assert res_curr.exit_code == 0
-    assert "docs/specs/001-shopping-cart" in res_curr.output
+    assert feature_directory in res_curr.output
+
+    res_check = runner.invoke(app, ["feature", "check", "--require-spec"])
+    assert res_check.exit_code == 0
+    assert not (tmp_path / ".specify").exists()
