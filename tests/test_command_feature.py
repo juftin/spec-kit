@@ -14,10 +14,13 @@ from specify_cli import app
 runner = CliRunner()
 
 
+@pytest.mark.parametrize("legacy_file", [False, True])
 def test_feature_init_defaults_to_docs_specs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legacy_file: bool
 ) -> None:
-    """When specs/ does not exist, feature init creates docs/specs/<timestamp>-<name>."""
+    """Use docs/specs when the legacy path is absent or a regular file."""
+    if legacy_file:
+        (tmp_path / "specs").touch()
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["feature", "init", "user-auth", "--json"])
     assert result.exit_code == 0

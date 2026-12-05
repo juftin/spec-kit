@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from .._project import _resolve_init_dir_override_unrendered, preflight_project_policy
+from ..file_helper import FileHelper
 
 
 def read_state(path: Path) -> dict:
@@ -28,7 +29,7 @@ def project_root(directory: Path | None = None) -> Path:
     for root in (cwd, *cwd.parents):
         if (root / ".specify").exists() or (root / ".specify").is_symlink():
             # Global integration manifests live under the home directory.
-            if root != cwd and root == Path.home().resolve():
+            if root != cwd and root == safe_path(Path.home(), "."):
                 break
             preflight_project_policy(root)
             return root
@@ -50,7 +51,12 @@ def safe_path(root: Path, value: str) -> Path:
 
 def specs_base(root: Path) -> Path:
     """Resolve the default specs location, honoring the legacy root directory."""
-    return safe_path(root, "specs" if (root / "specs").is_dir() else "docs/specs")
+    with FileHelper(root) as files:
+        try:
+            legacy = files.directory_exists("specs")
+        except NotADirectoryError:
+            legacy = False
+    return safe_path(root, "specs" if legacy else "docs/specs")
 
 
 def discover_feature(root: Path) -> Path | None:
