@@ -125,7 +125,7 @@ def test_feature_current_json_output(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert re.match(r"^docs/specs/\d{8}-\d{6}-analytics$", data["feature_directory"])
 
 
-def test_feature_check_paths_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_feature_check_paths_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """feature check --json --paths-only returns paths even before plan.md exists."""
     monkeypatch.chdir(tmp_path)
     runner.invoke(app, ["feature", "init", "search-api"])
@@ -133,8 +133,9 @@ def test_feature_check_paths_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert result.exit_code == 0
     data = json.loads(result.output)
     assert re.match(r"^\d{8}-\d{6}-search-api$", data["BRANCH"])
-    assert data["FEATURE_DIR"].endswith(data["BRANCH"])
-    assert data["FEATURE_SPEC"].endswith(f"{data['BRANCH']}/spec.md")
+    feature_dir = Path(data["FEATURE_DIR"])
+    assert feature_dir.name == data["BRANCH"]
+    assert Path(data["FEATURE_SPEC"]) == feature_dir / "spec.md"
 
 
 def test_feature_check_prerequisites_and_template(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -173,4 +174,3 @@ def test_feature_check_prerequisites_and_template(tmp_path: Path, monkeypatch: p
     assert "tasks.md" in data["AVAILABLE_DOCS"]
     assert "TEMPLATE_CONTENT" in data
     assert len(data["TEMPLATE_CONTENT"]) > 0
-

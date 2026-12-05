@@ -163,13 +163,14 @@ def _run_pwsh(
     *args: str,
     env_extra: dict | None = None,
     exe: str = "pwsh",
+    launch_directory: Path | None = None,
 ) -> subprocess.CompletedProcess:
     """Run an extension PowerShell script (pwsh unless *exe* names another host)."""
     script = cwd / ".specify" / "extensions" / "git" / "scripts" / "powershell" / script_name
     env = {**os.environ, **_GIT_ENV, **(env_extra or {})}
     return subprocess.run(
         [exe, "-NoProfile", "-File", str(script), *args],
-        cwd=cwd,
+        cwd=launch_directory if launch_directory is not None else cwd,
         capture_output=True,
         text=True,
         env=env,
@@ -459,7 +460,10 @@ class TestPowerShellBracketedProjectPath:
         )
         assert branch.stdout.strip() == "002-payment-export"
 
-    def test_create_feature_branch_with_git_common_only(self, tmp_path: Path, exe: str):
+    @pytest.mark.parametrize("outside_project", [False, True])
+    def test_create_feature_branch_with_git_common_only(
+        self, tmp_path: Path, exe: str, outside_project: bool
+    ) -> None:
         """Without core scripts, create-new-feature-branch.ps1 loads git-common.ps1 in a bracketed path."""
         project = _setup_project(tmp_path / "proj [v2]")
         (project / "scripts" / "powershell" / "common.ps1").unlink()
@@ -468,6 +472,7 @@ class TestPowerShellBracketedProjectPath:
             "create-new-feature-branch.ps1", project,
             "-Json", "-ShortName", "payment-export", "Add payment export",
             exe=exe,
+            launch_directory=tmp_path if outside_project else project,
         )
 
         assert result.returncode == 0, result.stdout + result.stderr

@@ -207,6 +207,7 @@ function Find-ProjectRoot {
 
 $projectRoot = Find-ProjectRoot -StartDir $PSScriptRoot
 $commonLoaded = $false
+$usingGitCommon = $false
 
 if ($projectRoot) {
     $candidates = @(
@@ -225,6 +226,7 @@ if ($projectRoot) {
 if (-not $commonLoaded -and (Test-Path -LiteralPath "$PSScriptRoot/git-common.ps1")) {
     . "$PSScriptRoot/git-common.ps1"
     $commonLoaded = $true
+    $usingGitCommon = $true
 }
 
 if (-not $commonLoaded) {
@@ -249,7 +251,10 @@ if ($env:SPECIFY_INIT_DIR -and -not (Get-Command Resolve-SpecifyInitDir -Command
 # Resolve repository root. When the core scripts are present, Get-RepoRoot
 # honors SPECIFY_INIT_DIR (the explicit project override for non-interactive /
 # CI use) and hard-fails on an invalid value with no silent fallback.
-if (Get-Command Get-RepoRoot -ErrorAction SilentlyContinue) {
+if ($usingGitCommon -and $projectRoot -and -not $env:SPECIFY_INIT_DIR) {
+    # Windows PowerShell can start outside a bracketed working directory.
+    $repoRoot = $projectRoot
+} elseif (Get-Command Get-RepoRoot -ErrorAction SilentlyContinue) {
     $repoRoot = Get-RepoRoot
 } elseif ($projectRoot) {
     $repoRoot = $projectRoot
@@ -258,9 +263,10 @@ if (Get-Command Get-RepoRoot -ErrorAction SilentlyContinue) {
 }
 
 # Check if git is available
-if (Get-Command Test-HasGit -ErrorAction SilentlyContinue) {
-    # Call without parameters for compatibility with core common.ps1 (no -RepoRoot param)
-    # and git-common.ps1 (has -RepoRoot param with default).
+if ($usingGitCommon) {
+    $hasGit = Test-HasGit -RepoRoot $repoRoot
+} elseif (Get-Command Test-HasGit -ErrorAction SilentlyContinue) {
+    # Older core common.ps1 versions do not accept -RepoRoot.
     $hasGit = Test-HasGit
 } else {
     try {

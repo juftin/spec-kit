@@ -139,7 +139,9 @@ def test_script_json_parity(project, monkeypatch, script, operation, keys):
     overrides = project / ".specify/templates/overrides"
     overrides.mkdir(parents=True)
     (overrides / "tasks-template.md").write_text(
-        ops.template_resolve("tasks-template")["TEMPLATE_CONTENT"]
+        ops.template_resolve("tasks-template")["TEMPLATE_CONTENT"],
+        encoding="utf-8",
+        newline="\n",
     )
     monkeypatch.setenv("SPECIFY_INIT_DIR", str(project))
     result = subprocess.run(
@@ -147,7 +149,7 @@ def test_script_json_parity(project, monkeypatch, script, operation, keys):
         cwd=project,
         env=dict(os.environ),
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         timeout=15,
     )
     assert result.returncode == 0, result.stderr
