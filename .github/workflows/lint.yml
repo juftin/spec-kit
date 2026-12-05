@@ -65,17 +65,15 @@ jobs:
           elif [ -n "$FILE_HELPER_DIFF_BASE" ] && [ "$FILE_HELPER_DIFF_BASE" != "0000000000000000000000000000000000000000" ]; then
             git fetch --no-tags origin "$FILE_HELPER_DIFF_BASE"
           fi
-          upstream_args=()
+          set -- --base "$FILE_HELPER_DIFF_BASE" --head "$FILE_HELPER_DIFF_HEAD"
           upstream=${FILE_HELPER_UPSTREAM_BASELINE:-}
           if [ -n "$upstream" ] && [ -n "$FILE_HELPER_DIFF_BASE" ] &&
              [ "$FILE_HELPER_DIFF_BASE" != "0000000000000000000000000000000000000000" ] &&
              git merge-base --is-ancestor "$upstream" "$FILE_HELPER_DIFF_HEAD" 2>/dev/null &&
              ! git merge-base --is-ancestor "$upstream" "$FILE_HELPER_DIFF_BASE"; then
-            upstream_args=(--upstream "$upstream")
+            set -- "$@" --upstream "$upstream"
           fi
-          python .github/scripts/check_file_helper_migration.py \
-            --base "$FILE_HELPER_DIFF_BASE" \
-            --head "$FILE_HELPER_DIFF_HEAD" "${upstream_args[@]}"
+          python .github/scripts/check_file_helper_migration.py "$@"
 
       # Explicit prerequisites let independent checks finish after a failure
       # without masking that failure or continuing after cancellation.
