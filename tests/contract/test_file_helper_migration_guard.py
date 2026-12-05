@@ -506,3 +506,42 @@ def test_lint_step_uses_correct_base_when_main_has_drifted(tmp_path, event):
     result = subprocess.run(["bash", "-c", step["run"]], cwd=repo, env=env, capture_output=True, text=True)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "src/specify_cli/domain.py:1: open" in result.stdout
+
+
+@pytest.mark.skipif(os.name == "nt" or shutil.which("bash") is None, reason="Lint runs in Bash on Linux")
+@pytest.mark.parametrize("edit_import", [False, True])
+def test_lint_step_checks_import_against_both_trees(tmp_path: Path, edit_import: bool) -> None:
+    """Allow inherited I/O while still rejecting new edits to imported calls."""
+    repo, fork_tree = init_repo(tmp_path)
+    run_git(repo, "config", "user.name", "Guard Test")
+    run_git(repo, "config", "user.email", "guard@example.invalid")
+    base = run_git(repo, "commit-tree", fork_tree, "-m", "Fork base").strip()
+
+    imported = "src/specify_cli/imported.py"
+    (repo / imported).write_text("open('upstream')\n", encoding="utf-8")
+    run_git(repo, "add", imported)
+    upstream_tree = run_git(repo, "write-tree").strip()
+    upstream = run_git(repo, "commit-tree", upstream_tree, "-p", base, "-m", "Upstream release").strip()
+
+    if edit_import:
+        (repo / imported).write_text("open('fork edit')\n", encoding="utf-8")
+        run_git(repo, "add", imported)
+    merged_tree = run_git(repo, "write-tree").strip()
+    merge = run_git(repo, "commit-tree", merged_tree, "-p", base, "-p", upstream, "-m", "Release import").strip()
+    run_git(repo, "checkout", "--detach", merge)
+    script = repo / SCRIPT.relative_to(REPO)
+    script.parent.mkdir(parents=True)
+    shutil.copyfile(SCRIPT, script)
+
+    config = yaml.safe_load((REPO / ".github/workflows/lint.yml").read_text(encoding="utf-8"))
+    step = next(step for step in config["jobs"]["checks"]["steps"] if step.get("name") == "Check FileHelper migration boundaries")
+    env = {
+        **os.environ,
+        "GITHUB_EVENT_NAME": "pull_request",
+        "FILE_HELPER_UPSTREAM_BASELINE": upstream,
+        "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.environ["PATH"])),
+    }
+    result = subprocess.run(["bash", "-c", step["run"]], cwd=repo, env=env, capture_output=True, text=True)
+    assert result.returncode == int(edit_import), result.stdout + result.stderr
+    if edit_import:
+        assert f"{imported}:1: open" in result.stdout

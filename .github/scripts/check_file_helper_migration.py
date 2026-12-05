@@ -464,11 +464,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="")
     parser.add_argument("--head", default="HEAD")
+    parser.add_argument("--upstream", help="Verified upstream release included by this import")
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     args = parser.parse_args(argv)
 
     try:
-        violations = check(args.repo.resolve(), args.base, args.head)
+        repo = args.repo.resolve()
+        violations = check(repo, args.base, args.head)
+        if args.upstream:
+            upstream_changes = set(check(repo, args.upstream, args.head))
+            violations = [change for change in violations if change in upstream_changes]
     except (subprocess.CalledProcessError, RuntimeError) as exc:
         print(f"FileHelper migration guard could not run: {exc}", file=sys.stderr)
         return 2

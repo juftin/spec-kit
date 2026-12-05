@@ -501,6 +501,11 @@ merge commit, so changes already on the base branch are not attributed to the
 pull request. The guard recognizes known standard-library I/O functions and
 locally traceable `pathlib` receivers; method names alone do not establish
 filesystem I/O.
+When a diff first imports the upstream release pinned in the lint workflow,
+the guard also compares against that release. Calls unchanged in either the
+fork's base or the pinned release are inherited. Later diffs use the normal
+base comparison once that release is already in the base.
+
 This is not runtime enforcement or whole-program type inference.
 
 Only three modules are exempt: `file_helper.py` implements the primitives,
