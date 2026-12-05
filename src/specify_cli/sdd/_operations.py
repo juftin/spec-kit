@@ -8,16 +8,21 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from ._context import (
+    active_feature,
+    branch,
+    project_root,
+    read_state,
+    safe_path,
+    specs_base,
+)
 from ._templates import SDDTemplateResolver as PresetResolver
-from ._context import active_feature, branch, project_root, read_state, safe_path
 
 
 def template_resolve(
     name: str, root: Path | None = None, *, project_directory: Path | None = None
 ) -> dict:
-    resolver = PresetResolver(
-        root or project_root(project_directory, allow_uninitialized=True)
-    )
+    resolver = PresetResolver(root or project_root(project_directory))
     content = resolver.resolve_template(name)
     if content is None:
         raise ValueError(f"Template '{name}' not found")
@@ -93,7 +98,7 @@ def feature_init(
     dry_run: bool = False,
     allow_existing_branch: bool = False,
 ) -> dict:
-    root = project_root(project_directory, allow_uninitialized=True)
+    root = project_root(project_directory)
     slug = "".join(
         c if c.isalpha() or c.isdecimal() else "-"
         for c in (short_name or name).translate(
@@ -105,7 +110,7 @@ def feature_init(
         raise ValueError(
             "Feature name cannot be empty or contain only unsupported characters"
         )
-    base = root / ("specs" if (root / "specs").is_dir() else "docs/specs")
+    base = specs_base(root)
     options = read_state(safe_path(root, ".specify/init-options.json"))
     if number is not None and not 0 <= number <= 9223372036854775807:
         raise ValueError("Feature number must be between 0 and 9223372036854775807")
@@ -151,11 +156,9 @@ def feature_init(
     if not dry_run:
         feature.mkdir(parents=True, exist_ok=True)
         spec.write_text(content, encoding="utf-8")
-        if os.environ.get("SPECIFY_FEATURE_NO_PERSIST", "").lower() not in {
-            "1",
-            "true",
-        }:
-            state_path.parent.mkdir(parents=True, exist_ok=True)
+        if state_path.parent.is_dir() and os.environ.get(
+            "SPECIFY_FEATURE_NO_PERSIST", ""
+        ).lower() not in {"1", "true"}:
             state["feature_directory"] = relative
             state_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
     return {
