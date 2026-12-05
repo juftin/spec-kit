@@ -114,6 +114,7 @@ def _run_init(integration: str, *, script_type: str, offline: bool = False) -> N
         init_cb(
             project_name=None,
             script_type=script_type,
+            bare=False,
             ignore_agent_tools=True,
             here=True,
             force=True,

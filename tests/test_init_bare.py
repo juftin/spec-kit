@@ -80,7 +80,7 @@ def test_init_zero_footprint_alias(tmp_path: Path):
     assert opts.get("footprint") == "bare"
 
 
-def test_init_bare_claude_skills(tmp_path: Path):
+def test_init_bare_claude_skills(tmp_path: Path) -> None:
     """Test specify init --bare with Claude (skills agent)."""
     proj = tmp_path / "claude-proj"
 
@@ -93,6 +93,7 @@ def test_init_bare_claude_skills(tmp_path: Path):
             "--integration",
             "claude",
             "--non-interactive",
+            "--ignore-agent-tools",
         ],
     )
     assert result.exit_code == 0, f"Init failed with output:\n{result.output}"
@@ -133,4 +134,3 @@ def test_init_default_is_bare(tmp_path: Path):
 
     opts = json.loads((proj / ".specify" / "init-options.json").read_text(encoding="utf-8"))
     assert opts.get("footprint") == "bare"
-
