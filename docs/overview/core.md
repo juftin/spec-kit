@@ -210,3 +210,8 @@ unless a legacy root `specs/` already exists, and default to timestamp prefixes
 (`YYYYMMDD-HHMMSS-`). Sequential numbering may be configured with
 `feature_numbering: sequential` in `.specify/init-options.json` or requested
 with `--sequential` or `--number N`.
+
+With bundled defaults, run these commands from the project root without
+`.specify/`. In this mode, the CLI selects the latest timestamped feature
+with a `spec.md` (or the highest sequential number if there are no timestamped
+specs). Set `SPECIFY_FEATURE_DIRECTORY` to select a specific feature.

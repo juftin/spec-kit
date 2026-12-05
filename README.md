@@ -70,9 +70,9 @@ community source code before installing or running it.
 
 ## Get started
 
-This fork supports globally installed skills and keeps lightweight `.specify/`
-state in the project. Features use timestamp prefixes under `docs/specs/` or an
-existing root `specs/` directory. See the [fork's installation guide](docs/installation.md)
+This fork supports globally installed skills and a default SDD workflow without
+`.specify/`. Features use timestamp prefixes under `docs/specs/` or an existing
+root `specs/` directory. See the [fork's installation guide](docs/installation.md)
 for project-local setup.
 
 You need Python 3.11+, [uv](https://github.github.io/spec-kit/install/uv.html),
@@ -103,15 +103,14 @@ For other setups:
 Define what to build and why, then turn the specification into a plan, tasks,
 and working code.
 
-Create a constitution once per project and repeat the remaining steps for each
-feature. Run these skills in your agent's chat, one at a time, reviewing each
-result before continuing.
+Run these skills in your agent's chat, one at a time, reviewing each result
+before continuing. Use `/speckit-constitution` if the project needs its own
+governance rules.
 
 This example uses GitHub Copilot's default skills syntax. For another agent,
 use its [equivalent invocation syntax](https://github.github.io/spec-kit/integrations/cli.html#command-invocation).
 
 ```text
-/speckit-constitution Create principles focused on code quality, testing, and maintainability.
 /speckit-specify Build a photo organizer with albums grouped by date and a tile preview of each album.
 /speckit-plan Use Vite with vanilla JavaScript. Keep images local and store metadata in SQLite.
 /speckit-tasks

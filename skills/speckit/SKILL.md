@@ -14,8 +14,8 @@ disable-model-invocation: false
 
 Spec Kit is a **zero-clone** toolkit for Spec-Driven Development (SDD).
 
-- **Bare project initialization**: `specify init` keeps lightweight metadata and agent files. It resolves helper scripts, templates, and workflows from the installed package. Global skill installation skips project initialization.
-- **Clean specification directory**: All feature specifications, implementation plans, and task lists live under `docs/specs/<NNN>-<feature-name>/` (with automatic fallback to `specs/` if already present in the repository root).
+- **Global skills**: Use the bundled defaults in any project without initialization or a `.specify/` directory. Use `specify init` for a project-local integration.
+- **Clean specification directory**: Feature specifications, implementation plans, and task lists live under `docs/specs/<prefix>-<feature-name>/` (with automatic fallback to `specs/` if already present in the repository root).
 - **Direct CLI execution**: All templates and feature state are resolved in memory directly by the `specify` CLI.
 
 ---
@@ -73,8 +73,8 @@ Installs `/speckit` and `/speckit-*` skills globally into your coding agent (Cla
 
 | Command | Description |
 | --- | --- |
-| `specify feature init <name> [--json]` | Create a new feature directory `docs/specs/<prefix>-<name>/` (defaulting to timestamp prefixes), populate `spec.md` from the composed `spec-template`, and set `.specify/feature.json` to point to the active feature. |
-| `specify feature current [--json]` | Print the currently active feature directory from `.specify/feature.json`. |
+| `specify feature init <name> [--json]` | Create a timestamped feature directory and render `spec.md` from the composed `spec-template`. Save the active feature when `.specify/` already exists. |
+| `specify feature current [--json]` | Print the active feature directory selected by `SPECIFY_FEATURE_DIRECTORY` or the saved feature pointer. In a project without `.specify/`, discover the latest timestamped spec (or the highest sequential number). |
 | `specify feature check [--json] [OPTIONS]` | Validate feature prerequisites and return `FEATURE_DIR` and `AVAILABLE_DOCS`. Flags: `--paths-only`, `--require-spec`, `--require-tasks`, `--include-tasks`, `--template <name>`. |
 | `specify plan setup [--json]` | Preflight `spec.md` in the active feature directory, idempotently create `plan.md` from `plan-template`, and output `FEATURE_DIR`, `FEATURE_SPEC`, `IMPL_PLAN`, and `BRANCH`. |
 | `specify tasks setup [--json]` | Require `spec.md` and `plan.md` in the active feature directory, leave writing `tasks.md` to the agent, and output `FEATURE_DIR`, `IMPL_PLAN`, `TASKS_FILE`, `AVAILABLE_DOCS`, and `TASKS_TEMPLATE_CONTENT`. |
@@ -94,10 +94,10 @@ Installs `/speckit` and `/speckit-*` skills globally into your coding agent (Cla
 
 ## 3. End-to-End Spec-Driven Development (SDD) Flow
 
-Run these skills in your coding agent chat in order, reviewing each artifact under `docs/specs/<NNN>-<feature>/` before continuing:
+Run these skills in your coding agent chat in order, reviewing each artifact under `docs/specs/<prefix>-<feature>/` before continuing:
 
-1. **`/speckit-constitution`** — Establish or update project governance principles in `.specify/memory/constitution.md` (resolved via `specify template constitution-template --json`).
-2. **`/speckit-specify <description>`** — Create `docs/specs/<prefix>-<feature>/spec.md` and `.specify/feature.json` (via `specify feature init <name> --json` or `specify template spec-template --json`).
+1. **`/speckit-constitution`** *(optional)* — Establish or update project governance principles in `.specify/memory/constitution.md` (resolved via `specify template constitution-template --json`).
+2. **`/speckit-specify <description>`** — Create `docs/specs/<prefix>-<feature>/spec.md` (via `specify feature init <name> --json` or `specify template spec-template --json`).
 3. **`/speckit-clarify`** *(optional)* — Identify up to 5 high-impact underspecified areas in `spec.md` and encode answers directly into the spec (uses `specify feature check --json --paths-only`).
 4. **`/speckit-plan <tech stack / constraints>`** — Generate `plan.md`, `research.md`, `data-model.md`, `contracts/`, and `quickstart.md` in the active feature directory (uses `specify plan setup --json`).
 5. **`/speckit-checklist <domain>`** *(optional)* — Generate a requirements-quality checklist under `checklists/` (uses `specify feature check --json --template checklist-template`).
@@ -112,14 +112,14 @@ Run these skills in your coding agent chat in order, reviewing each artifact und
 
 ```text
 <project-root>/
-├── .specify/
+├── .specify/                   # Optional project-local settings and constitution
 │   ├── init-options.json       # Minimal project settings ("footprint": "bare")
 │   ├── feature.json            # Active feature pointer: {"feature_directory": "docs/specs/001-..."}
 │   └── memory/
 │       └── constitution.md     # Project constitution (when created)
 └── docs/
     └── specs/
-        └── 001-feature-name/
+        └── YYYYMMDD-HHMMSS-feature-name/
             ├── spec.md         # Feature specification (/speckit-specify)
             ├── plan.md         # Implementation plan (/speckit-plan)
             ├── research.md     # Phase 0 research (/speckit-plan)

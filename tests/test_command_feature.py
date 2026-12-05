@@ -14,15 +14,16 @@ from specify_cli import app
 runner = CliRunner()
 
 
-def test_feature_init_defaults_to_docs_specs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_feature_init_defaults_to_docs_specs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """When specs/ does not exist, feature init creates docs/specs/<timestamp>-<name>."""
     monkeypatch.chdir(tmp_path)
-    result = runner.invoke(app, ["feature", "init", "user-auth"])
+    result = runner.invoke(app, ["feature", "init", "user-auth", "--json"])
     assert result.exit_code == 0
 
-    feature_json = tmp_path / ".specify" / "feature.json"
-    assert feature_json.is_file()
-    data = json.loads(feature_json.read_text(encoding="utf-8"))
+    assert not (tmp_path / ".specify").exists()
+    data = json.loads(result.stdout)
     assert re.match(r"^docs/specs/\d{8}-\d{6}-user-auth$", data["feature_directory"])
 
     feature_dir = tmp_path / data["feature_directory"]
@@ -33,16 +34,18 @@ def test_feature_init_defaults_to_docs_specs(tmp_path: Path, monkeypatch: pytest
     assert "# Feature Specification:" in spec_file.read_text(encoding="utf-8")
 
 
-def test_feature_init_uses_specs_if_present(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_feature_init_uses_specs_if_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """When specs/ exists in project root, feature init uses specs/."""
     specs_legacy = tmp_path / "specs"
     specs_legacy.mkdir()
     monkeypatch.chdir(tmp_path)
 
-    result = runner.invoke(app, ["feature", "init", "billing-portal"])
+    result = runner.invoke(app, ["feature", "init", "billing-portal", "--json"])
     assert result.exit_code == 0
 
-    data = json.loads((tmp_path / ".specify" / "feature.json").read_text(encoding="utf-8"))
+    data = json.loads(result.stdout)
     assert re.match(r"^specs/\d{8}-\d{6}-billing-portal$", data["feature_directory"])
     feature_dir = tmp_path / data["feature_directory"]
     assert feature_dir.is_dir()
@@ -107,12 +110,14 @@ def test_feature_init_invalid_name(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert "Error: Feature name cannot be empty" in result.output
 
 
-def test_feature_current_no_feature_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """feature current fails gracefully when .specify/feature.json is missing."""
+def test_feature_current_no_feature(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Feature discovery fails clearly when there is no spec or active pointer."""
     monkeypatch.chdir(tmp_path)
     result = runner.invoke(app, ["feature", "current"])
     assert result.exit_code == 1
-    assert "Error: Not a Spec Kit project" in result.output
+    assert "Error: No active feature found" in result.output
 
 
 def test_feature_current_json_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -138,18 +143,19 @@ def test_feature_check_paths_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert Path(data["FEATURE_SPEC"]) == feature_dir / "spec.md"
 
 
-def test_feature_check_prerequisites_and_template(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def test_feature_check_prerequisites_and_template(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """feature check validates prerequisites and resolves optional template."""
     monkeypatch.chdir(tmp_path)
-    runner.invoke(app, ["feature", "init", "search-api"])
+    res_init = runner.invoke(app, ["feature", "init", "search-api", "--json"])
+    assert res_init.exit_code == 0
 
     # Fails before plan.md exists
     res_no_plan = runner.invoke(app, ["feature", "check", "--json"])
     assert res_no_plan.exit_code == 1
 
-    feature_dir = tmp_path / json.loads(
-        (tmp_path / ".specify" / "feature.json").read_text(encoding="utf-8")
-    )["feature_directory"]
+    feature_dir = tmp_path / json.loads(res_init.stdout)["feature_directory"]
 
     # Set up the plan; the agent writes the generated tasks
     runner.invoke(app, ["plan", "setup"])
